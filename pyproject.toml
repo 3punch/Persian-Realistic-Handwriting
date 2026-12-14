@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "prh"
+version = "0.1.0"
+description = "Persian realistic handwriting synthesis: OCR + style-conditioned generation pipeline"
+requires-python = ">=3.10"
+dependencies = [
+    "numpy",
+    "opencv-python-headless",
+    "pillow",
+    "pymupdf",
+    "editdistance",
+]
+
+[project.optional-dependencies]
+ocr = ["torch", "transformers", "sentencepiece"]
+dev = ["pytest"]
+
+[project.scripts]
+prh = "prh.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]

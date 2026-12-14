@@ -1,0 +1,11 @@
+# core (Phase 0: preprocessing + metrics)
+numpy
+opencv-python-headless
+pillow
+pymupdf
+editdistance
+
+# OCR / training (Phase 0.5+, needs model weights — see scripts/download_weights.sh)
+# torch
+# transformers
+# sentencepiece
