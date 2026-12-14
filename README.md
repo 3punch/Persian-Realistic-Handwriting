@@ -7,13 +7,21 @@ loop that guarantees the output actually reads as the requested text.
 
 ## Status
 
-**Phase 0 — data + preprocessing + OCR baseline** (current):
+**Phase 0 — data + preprocessing + OCR baseline** ✅:
 - [x] PDF → page images → deskew → rule/border-artifact removal
 - [x] Text-line segmentation (projection profiles + valley splitting) with tests
 - [x] Persian text normalization + CER/WER metrics with tests
 - [x] Pluggable TrOCR recognizer backend + fine-tuning script
 - [ ] TrOCR fine-tuned on Persian handwriting (needs GPU + weights — see below)
-- [ ] Phase 1+: style encoder + diffusion generation, OCR feedback, page layout
+
+**Phase 1 — style-conditioned line generator** (engine complete):
+- [x] Persian glyph conditioning (contextual shaping, RTL, ZWNJ) — `prh/gen/glyph.py`
+- [x] Style encoder with high-frequency branch — `prh/gen/style_encoder.py`
+- [x] Conditional U-Net + DDPM/DDIM diffusion — `prh/gen/unet.py`, `prh/gen/diffusion.py`
+- [x] Training / synthetic-bootstrap / generation scripts
+- [x] End-to-end smoke training verified on CPU (loss 1.31 → 0.02, glyph structure emerges)
+- [ ] Quality training: GPU + real datasets (Khayyam, IfN/Farsi, ...) + larger model
+- [ ] Personalization on user samples + OCR feedback loop (best-of-N via CER)
 
 Full model/dataset survey and roadmap (in Persian): [`docs/research-fa.md`](docs/research-fa.md).
 
@@ -45,11 +53,34 @@ src/prh/
   io_pdf.py       PDF -> page images
   pipeline.py     end-to-end preprocessing pipeline + manifest
   ocr/            pluggable recognizer backends (TrOCR)
+  gen/            Phase 1: style-conditioned line generator
+    glyph.py        Persian glyph conditioning (shaping + RTL rendering)
+    tokenizer.py    char-level tokenizer
+    style_encoder.py  style embedding (high-frequency branch)
+    unet.py         conditional U-Net (FiLM style injection)
+    diffusion.py    DDPM training / DDIM sampling
+    model.py        LineGenerator wrapper
+    data.py         manifests, loading, collation
 scripts/
-  download_weights.sh   fetch OCR weights (needs huggingface.co access)
-  finetune_trocr.py     fine-tune TrOCR on Persian line images (GPU)
-tests/                  unit tests
+  download_weights.sh      fetch OCR weights (needs huggingface.co access)
+  finetune_trocr.py        fine-tune TrOCR on Persian line images (GPU)
+  make_synthetic_lines.py  synthetic bootstrapping dataset
+  train_generator.py       train the line generator (CPU/GPU)
+  generate_line.py         text + style sample -> handwritten line PNG
+assets/fonts/    Vazirmatn TTFs (OFL) — glyph-condition rendering only
+tests/           unit tests (37)
 docs/research-fa.md     research survey (Persian)
+```
+
+### Generator quickstart (Phase 1)
+
+```bash
+.venv/bin/python scripts/make_synthetic_lines.py --out data/synthetic --writers 10 --per-writer 36
+.venv/bin/python scripts/train_generator.py --manifest data/synthetic/manifest.jsonl \
+    --out model_zoo/generator --steps 800 --batch 8 --timesteps 400
+.venv/bin/python scripts/generate_line.py --text "سلام دنیا" \
+    --style data/processed/sample-riazi/lines/page-003-line-005.png \
+    --ckpt model_zoo/generator/ckpt.pt --out outputs/gen-salam.png
 ```
 
 ## Data & weights
