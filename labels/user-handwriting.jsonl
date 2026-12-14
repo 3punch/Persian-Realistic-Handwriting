@@ -1,0 +1,7 @@
+{"image": "data/processed/sample-riazi/lines/page-003-line-002.png", "text": "سید محمد شایان ابراهیمی ۴۰۲۲۳۹۲۱۲", "writer": "user-402239212", "confidence": "medium", "note": "نام و شماره‌ی دانشجویی؛ شماره با نام فایل ۴۰۲۲۳۹۲۱۲ هم‌خوان است", "split": "train"}
+{"image": "data/processed/sample-riazi/lines/page-003-line-004.png", "text": "( ۲ )", "writer": "user-402239212", "confidence": "high", "note": "شماره‌ی مسئله", "split": "train"}
+{"image": "data/processed/sample-riazi/lines/page-003-line-005.png", "text": "(الف) مجموعه بزرگترین عناصر گروه با m است داریم؟", "writer": "user-402239212", "confidence": "medium", "note": "m لاتین؛ ساختار جمله مطابق اصل دست‌نویس بدون ویرایش", "split": "train"}
+{"image": "data/processed/sample-riazi/lines/page-003-line-006.png", "text": "{x ∈ R | x ≥ ۲}", "writer": "user-402239212", "confidence": "high", "note": "نوشته‌ی ریاضی با آکولاد", "split": "train"}
+{"image": "data/processed/sample-riazi/lines/page-003-line-008.png", "text": "زیرا ۲ بالا یعنی از تمام اعضای A بزرگتر است", "writer": "user-402239212", "confidence": "high", "note": "خط توضیحی؛ A لاتین", "split": "train"}
+{"image": "data/processed/sample-riazi/lines/page-003-line-011.png", "text": "( ب )", "writer": "user-402239212", "confidence": "high", "note": "برچسب بخش ب", "split": "train"}
+{"image": "data/processed/sample-riazi/lines/page-003-line-012.png", "text": "sup(B) = ۲", "writer": "user-402239212", "confidence": "high", "note": "نوشته‌ی ریاضی لاتین؛ sup با خط بالا", "split": "train"}

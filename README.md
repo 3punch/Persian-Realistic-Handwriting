@@ -18,13 +18,18 @@ loop that guarantees the output actually reads as the requested text.
 - [x] Persian glyph conditioning (contextual shaping, RTL, ZWNJ) — `prh/gen/glyph.py`
 - [x] Style encoder with high-frequency branch — `prh/gen/style_encoder.py`
 - [x] Conditional U-Net + DDPM/DDIM diffusion — `prh/gen/unet.py`, `prh/gen/diffusion.py`
-- [x] Training / synthetic-bootstrap / generation scripts
+- [x] Training / synthetic-bootstrap / generation scripts (`--amp`, `--resume`, `--val-manifest`)
 - [x] End-to-end smoke training verified on CPU (loss 1.31 → 0.02, glyph structure emerges)
-- [ ] Quality training: GPU + real datasets (Khayyam, IfN/Farsi, ...) + larger model
-- [ ] Personalization on user samples + OCR feedback loop (best-of-N via CER)
+- [x] OCR feedback loop (best-of-N ranking by CER) — `prh/feedback.py`, `scripts/rank_candidates.py`
+- [x] RTL page assembly — `prh/layout.py`, `prh assemble`
+- [x] User handwriting transcription labels — `labels/user-handwriting{,-review}.jsonl`
+- [ ] Quality training: GPU + Khayyam dataset (needs password + download — see below)
+- [ ] TrOCR weights + feedback-judge quality (needs huggingface.co access)
+- [ ] Personalization fine-tune on user samples
 
 Full model/dataset survey and roadmap (in Persian): [`docs/research-fa.md`](docs/research-fa.md).
 Khayyam dataset preparation + RTX 4060 training runbook (in Persian): [`docs/khayyam-guide.md`](docs/khayyam-guide.md).
+**Remaining work checklist for a local agent:** [`docs/LOCAL_AGENT_PLAN.md`](docs/LOCAL_AGENT_PLAN.md).
 
 ## Quickstart
 
@@ -53,6 +58,8 @@ src/prh/
   lines.py        text-line segmentation
   io_pdf.py       PDF -> page images
   pipeline.py     end-to-end preprocessing pipeline + manifest
+  feedback.py     OCR feedback loop: best-of-N candidate ranking by CER
+  layout.py       RTL page assembly (line images -> A4 page)
   ocr/            pluggable recognizer backends (TrOCR)
   gen/            Phase 1: style-conditioned line generator
     glyph.py        Persian glyph conditioning (shaping + RTL rendering)
@@ -66,11 +73,16 @@ scripts/
   download_weights.sh      fetch OCR weights (needs huggingface.co access)
   finetune_trocr.py        fine-tune TrOCR on Persian line images (GPU)
   make_synthetic_lines.py  synthetic bootstrapping dataset
-  train_generator.py       train the line generator (CPU/GPU)
+  train_generator.py       train the line generator (CPU/GPU; --amp/--resume)
   generate_line.py         text + style sample -> handwritten line PNG
+  prepare_khayyam.py       Khayyam dataset inspection -> train/val manifests
+  rank_candidates.py       best-of-N ranking of generated lines via OCR (CER)
+labels/          user handwriting transcriptions (+ review queue)
 assets/fonts/    Vazirmatn TTFs (OFL) — glyph-condition rendering only
-tests/           unit tests (37)
-docs/research-fa.md     research survey (Persian)
+tests/           unit tests (52)
+docs/research-fa.md       research survey (Persian)
+docs/khayyam-guide.md     Khayyam runbook + RTX 4060 commands (Persian)
+docs/LOCAL_AGENT_PLAN.md  remaining-work checklist for a local agent
 ```
 
 ### Generator quickstart (Phase 1)
@@ -82,6 +94,14 @@ docs/research-fa.md     research survey (Persian)
 .venv/bin/python scripts/generate_line.py --text "سلام دنیا" \
     --style data/processed/sample-riazi/lines/page-003-line-005.png \
     --ckpt model_zoo/generator/ckpt.pt --out outputs/gen-salam.png
+
+# OCR feedback: rank n generated samples, keep the one that reads as target
+.venv/bin/python scripts/rank_candidates.py --images outputs/samples/*.png \
+    --target "سلام دنیا" --backend mock   # or --backend trocr
+
+# Compose lines into an RTL A4 page
+.venv/bin/python -m prh.cli assemble --images outputs/samples/00.png \
+    outputs/samples/01.png --out outputs/page.png --jitter 3 --seed 42
 ```
 
 ## Data & weights

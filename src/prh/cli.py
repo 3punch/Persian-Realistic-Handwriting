@@ -61,6 +61,53 @@ def _cmd_score(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_assemble(args: argparse.Namespace) -> int:
+    import cv2
+
+    from .layout import assemble_page
+
+    paths: list[Path] = []
+    if args.manifest:
+        records = [
+            json.loads(line)
+            for line in Path(args.manifest).read_text(encoding="utf-8").splitlines()
+            if line.strip()
+        ]
+        root = Path(args.manifest).parent
+        paths = [root / r["image"] for r in records]
+    else:
+        paths = [Path(p) for p in args.images]
+    if not paths:
+        print("no line images given", file=sys.stderr)
+        return 1
+
+    lines = []
+    for p in paths:
+        img = cv2.imread(str(p), cv2.IMREAD_GRAYSCALE)
+        if img is None:
+            print(f"cannot read {p}", file=sys.stderr)
+            return 1
+        lines.append(img)
+
+    page = assemble_page(
+        lines,
+        width=args.width,
+        height=args.height,
+        margin=args.margin,
+        line_gap=args.line_gap,
+        right_align=not args.left_align,
+        baseline_jitter=args.jitter,
+        seed=args.seed,
+    )
+    out = Path(args.out)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    if not cv2.imwrite(str(out), page):
+        print(f"failed to write {out}", file=sys.stderr)
+        return 1
+    print(f"{len(lines)} line(s) -> {out} ({page.shape[1]}x{page.shape[0]})")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="prh", description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
@@ -84,6 +131,19 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--ref", required=True)
     s.add_argument("--pred", required=True)
     s.set_defaults(func=_cmd_score)
+
+    a = sub.add_parser("assemble", help="compose line images into an RTL page")
+    a.add_argument("--images", nargs="*", default=[], help="line images in reading order")
+    a.add_argument("--manifest", help="manifest.jsonl alternative (uses its image fields)")
+    a.add_argument("--out", required=True, help="output page PNG")
+    a.add_argument("--width", type=int, default=2480)
+    a.add_argument("--height", type=int, default=3508)
+    a.add_argument("--margin", type=int, default=160)
+    a.add_argument("--line-gap", type=int, default=40)
+    a.add_argument("--left-align", action="store_true", help="LTR alignment")
+    a.add_argument("--jitter", type=int, default=0, help="baseline jitter px")
+    a.add_argument("--seed", type=int, default=0)
+    a.set_defaults(func=_cmd_assemble)
 
     return parser
 
