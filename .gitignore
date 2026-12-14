@@ -1,0 +1,14 @@
+# virtual env / python
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+
+# user data & model weights — never commit (personal data + large binaries)
+data/
+model_zoo/
+outputs/
+
+# misc
+.DS_Store
