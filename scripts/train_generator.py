@@ -31,8 +31,11 @@ def main() -> int:
     ap.add_argument("--timesteps", type=int, default=400)
     ap.add_argument("--base-ch", type=int, default=32)
     ap.add_argument("--style-dim", type=int, default=128)
-    ap.add_argument("--style-mode", choices=["self", "writer"], default="writer")
+    ap.add_argument("--style-mode", choices=["self", "writer", "occlude"], default="writer")
     ap.add_argument("--save-every", type=int, default=100)
+    ap.add_argument("--val-manifest", default=None, help="optional val JSONL (periodic val loss)")
+    ap.add_argument("--resume", action="store_true", help="resume from <out>/ckpt.pt")
+    ap.add_argument("--amp", action="store_true", help="mixed precision (CUDA)")
     ap.add_argument("--device", default=None)
     ap.add_argument("--seed", type=int, default=0)
     args = ap.parse_args()
@@ -53,11 +56,9 @@ def main() -> int:
             it.image = str(base / it.image) if base != Path(".") else it.image
             items.append(it)
 
-    class TorchDS(Dataset):
-        def __init__(self):
-            self.core = LineDataset(
-                items, base_dir=".", style_mode=args.style_mode, seed=args.seed
-            )
+    class ItemDS(Dataset):
+        def __init__(self, recs, style_mode):
+            self.core = LineDataset(recs, base_dir=".", style_mode=style_mode, seed=args.seed)
 
         def __len__(self):
             return len(self.core)
@@ -66,7 +67,7 @@ def main() -> int:
             return self.core.get(i)
 
     loader = DataLoader(
-        TorchDS(), batch_size=args.batch, shuffle=True,
+        ItemDS(items, args.style_mode), batch_size=args.batch, shuffle=True,
         collate_fn=collate_lines, drop_last=True,
     )
 
@@ -77,6 +78,25 @@ def main() -> int:
 
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
+    if args.resume and (out / "ckpt.pt").exists():
+        model.load_state_dict(torch.load(out / "ckpt.pt", map_location=device))
+        print(f"resumed from {out / 'ckpt.pt'}")
+
+    val_loader = None
+    if args.val_manifest:
+        val_items = []
+        vbase = Path(args.val_manifest).parent
+        for it in load_manifest(args.val_manifest):
+            it.image = str(vbase / it.image) if vbase != Path(".") else it.image
+            val_items.append(it)
+        val_loader = DataLoader(
+            ItemDS(val_items, args.style_mode), batch_size=args.batch,
+            shuffle=False, collate_fn=collate_lines,
+        )
+
+    use_amp = args.amp and device.startswith("cuda")
+    scaler = torch.amp.GradScaler("cuda", enabled=use_amp)
+
     config = {
         "style_dim": args.style_dim, "base_ch": args.base_ch,
         "timesteps": args.timesteps, "style_mode": args.style_mode,
@@ -92,18 +112,37 @@ def main() -> int:
             x0 = batch["target"].to(device)
             glyph = batch["glyph"].to(device)
             style = batch["style"].to(device)
-            loss = model.loss(x0, glyph, style)
+            with torch.amp.autocast("cuda", enabled=use_amp):
+                loss = model.loss(x0, glyph, style)
             opt.zero_grad()
-            loss.backward()
+            scaler.scale(loss).backward()
+            scaler.unscale_(opt)
             torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
-            opt.step()
+            scaler.step(opt)
+            scaler.update()
             step += 1
             if step % 20 == 0 or step == 1:
                 rate = step / max(time.time() - t0, 1e-6)
                 print(f"step {step:5d}/{args.steps} | loss {loss.item():.4f} | {rate:.2f} it/s")
             if step % args.save_every == 0:
                 torch.save(model.state_dict(), out / "ckpt.pt")
-                print(f"  saved checkpoint at step {step}")
+                msg = f"  saved checkpoint at step {step}"
+                if val_loader is not None:
+                    model.eval()
+                    vloss, nb = 0.0, 0
+                    with torch.no_grad():
+                        for vb in val_loader:
+                            vloss += model.loss(
+                                vb["target"].to(device),
+                                vb["glyph"].to(device),
+                                vb["style"].to(device),
+                            ).item()
+                            nb += 1
+                            if nb >= 20:
+                                break
+                    model.train()
+                    msg += f" | val loss {vloss / max(nb, 1):.4f}"
+                print(msg)
 
     torch.save(model.state_dict(), out / "ckpt.pt")
     print(f"done. final checkpoint -> {out / 'ckpt.pt'}")

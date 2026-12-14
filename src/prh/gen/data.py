@@ -63,9 +63,12 @@ class LineDataset:
     """Torch-free dataset core; wrapped by TorchLineDataset in the train script.
 
     style_mode:
-      * "self"   — style reference is the target line itself (reconstruction
-                   pretraining of the style encoder; proves the loop).
-      * "writer" — style reference is another line by the same writer.
+      * "self"    — style reference is the target line itself (debug only:
+                    leaks content; not for real training).
+      * "writer"  — style reference is another line by the same writer (best).
+      * "occlude" — style reference is the target with a wide vertical band
+                    zeroed out: carries stroke style but hides most content.
+                    Fallback when writer ids are unavailable.
     """
 
     def __init__(
@@ -101,13 +104,23 @@ class LineDataset:
         choices = [i for i in group if i != index]
         return self.rng.choice(choices)
 
+    def _occlude(self, arr: np.ndarray) -> np.ndarray:
+        style = arr.copy()
+        w = style.shape[1]
+        band = max(8, int(w * self.rng.uniform(0.35, 0.65)))
+        x0 = self.rng.randint(0, max(0, w - band))
+        style[:, x0 : x0 + band] = 0.0
+        return style
+
     def get(self, index: int) -> dict:
         item = self.items[index]
         target = load_line_image(self.base_dir / item.image, self.height, self.max_width)
         w = target.shape[1]
         glyph = render_glyph_line(item.text, height=self.height, width=w)
         s_idx = self._style_index(index)
-        if s_idx == index:
+        if self.style_mode == "occlude":
+            style = self._occlude(target)
+        elif s_idx == index:
             style = target
         else:
             style_item = self.items[s_idx]

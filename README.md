@@ -24,6 +24,7 @@ loop that guarantees the output actually reads as the requested text.
 - [ ] Personalization on user samples + OCR feedback loop (best-of-N via CER)
 
 Full model/dataset survey and roadmap (in Persian): [`docs/research-fa.md`](docs/research-fa.md).
+Khayyam dataset preparation + RTX 4060 training runbook (in Persian): [`docs/khayyam-guide.md`](docs/khayyam-guide.md).
 
 ## Quickstart
 
