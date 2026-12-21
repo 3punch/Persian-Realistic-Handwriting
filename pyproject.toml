@@ -13,10 +13,13 @@ dependencies = [
     "pillow",
     "pymupdf",
     "editdistance",
+    "arabic-reshaper",
+    "python-bidi",
 ]
 
 [project.optional-dependencies]
 ocr = ["torch", "transformers", "sentencepiece"]
+gen = ["torch"]
 dev = ["pytest"]
 
 [project.scripts]

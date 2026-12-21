@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """رتبه‌بندی n نمونه‌ی تولیدشده با OCR (حلقه‌ی بازخورد) و انتخاب بهترین.
 
-مثال (جفت‌سازی با generate_line.py --samples):
+مثال (با جمع‌آوری خروجی چند بار اجرای generate_line.py):
     python scripts/rank_candidates.py \
         --images outputs/samples/*.png --target "متن هدف"
     python scripts/rank_candidates.py --images out/*.png --target-file row.json \
@@ -23,6 +23,18 @@ import cv2
 
 from prh.feedback import best_of_n
 from prh.ocr.base import MockOCR
+
+
+def _build_recognizer(backend: str, trocr_model: str | None = None):
+    if backend == "mock":
+        return MockOCR()
+    if backend == "trocr":
+        if not trocr_model:
+            raise ValueError("--trocr-model is required with --backend trocr")
+        from prh.ocr import load_recognizer
+
+        return load_recognizer(trocr_model)
+    raise ValueError(f"unsupported OCR backend: {backend}")
 
 
 def main() -> int:
@@ -49,12 +61,10 @@ def main() -> int:
             ap.error(f"تصویر خوانده نشد: {p}")
         images.append(img)
 
-    if args.backend == "trocr":
-        from prh.ocr.trocr_backend import TrOCRPersian
-
-        recognizer = TrOCRPersian(model_dir=args.trocr_model)
-    else:
-        recognizer = MockOCR()
+    try:
+        recognizer = _build_recognizer(args.backend, args.trocr_model)
+    except (FileNotFoundError, RuntimeError, ValueError) as exc:
+        ap.error(str(exc))
 
     best, scores = best_of_n(recognizer, images, target)
     print(f"target: {target}")

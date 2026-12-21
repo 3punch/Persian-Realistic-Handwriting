@@ -1,5 +1,5 @@
 #!/usr/bin/env python
-"""Prepare the Khayyam Persian handwriting dataset for generator training.
+r"""Prepare the Khayyam Persian handwriting dataset for generator training.
 
 Khayyam (Harvard Dataverse, doi:10.7910/DVN/WYRTKS, CC BY-NC-SA 4.0):
 ~48k word images (850 classes), 3.2k sentences (line-level!), 1.5k numbers,

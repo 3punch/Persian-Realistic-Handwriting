@@ -42,6 +42,7 @@ python3 -m venv .venv
 .venv/bin/python -m prh.cli preprocess --raw data/raw --out data/processed --dpi 200
 
 # OCR — requires local model weights (see scripts/download_weights.sh):
+# install once with: .venv/bin/pip install -e ".[ocr]"
 .venv/bin/python -m prh.cli ocr --doc sample-riazi --model model_zoo/trocr-fa
 
 # score a transcription against ground truth:
@@ -79,13 +80,19 @@ scripts/
   rank_candidates.py       best-of-N ranking of generated lines via OCR (CER)
 labels/          user handwriting transcriptions (+ review queue)
 assets/fonts/    Vazirmatn TTFs (OFL) — glyph-condition rendering only
-tests/           unit tests (52)
+tests/           unit tests
 docs/research-fa.md       research survey (Persian)
 docs/khayyam-guide.md     Khayyam runbook + RTX 4060 commands (Persian)
 docs/LOCAL_AGENT_PLAN.md  remaining-work checklist for a local agent
 ```
 
 ### Generator quickstart (Phase 1)
+
+Install the optional PyTorch generator dependency first:
+
+```bash
+.venv/bin/pip install -e ".[gen]"
+```
 
 ```bash
 .venv/bin/python scripts/make_synthetic_lines.py --out data/synthetic --writers 10 --per-writer 36
@@ -95,7 +102,14 @@ docs/LOCAL_AGENT_PLAN.md  remaining-work checklist for a local agent
     --style data/processed/sample-riazi/lines/page-003-line-005.png \
     --ckpt model_zoo/generator/ckpt.pt --out outputs/gen-salam.png
 
-# OCR feedback: rank n generated samples, keep the one that reads as target
+# Each invocation writes one image; run it with distinct --out paths:
+for i in 00 01 02 03; do
+  .venv/bin/python scripts/generate_line.py --text "سلام دنیا" \
+    --style data/processed/sample-riazi/lines/page-003-line-005.png \
+    --ckpt model_zoo/generator/ckpt.pt --out "outputs/samples/$i.png"
+done
+
+# Rank candidates (install .[ocr] and use --backend trocr for real OCR):
 .venv/bin/python scripts/rank_candidates.py --images outputs/samples/*.png \
     --target "سلام دنیا" --backend mock   # or --backend trocr
 

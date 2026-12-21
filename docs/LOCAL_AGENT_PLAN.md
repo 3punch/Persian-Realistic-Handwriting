@@ -25,7 +25,7 @@ output style.
 | User's handwriting labels (7 confident + 4 review) | `labels/user-handwriting{,-review}.jsonl` |
 | Persian runbook incl. Khayyam password email draft | `docs/khayyam-guide.md` |
 | Research survey + roadmap | `docs/research-fa.md` |
-| Tests | `tests/` — **52 green**: `.venv/bin/python -m pytest tests/ -q` |
+| Tests | `tests/` — 47 collected; 44 pass and 3 PyTorch-dependent tests skip without the `[gen]` extra |
 | Smoke checkpoint (synthetic, 800 steps) | `model_zoo/generator-smoke/ckpt.pt` |
 
 ## 1. Khayyam dataset (network + author's password)
