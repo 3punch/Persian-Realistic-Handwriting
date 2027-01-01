@@ -1,0 +1,10 @@
+یادداشت‌های الگوریتم
+
+الگوریتم دایکسترا کوتاه‌ترین مسیر را از یک رأس مبدأ به سایر رأس‌ها در گراف با وزن‌های نامنفی پیدا می‌کند.
+
+Dijkstra's algorithm selects the vertex with the smallest tentative distance.
+
+Complexity:
+O((V + E) log V)
+
+نکته: برای گراف دارای یال منفی، دایکسترا انتخاب مناسبی نیست.

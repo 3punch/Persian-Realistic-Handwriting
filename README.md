@@ -1,3 +1,142 @@
+# Handwriting Engine — Stage 4
+
+A lightweight, CPU-only, multi-page PNG renderer for Persian, English and mixed-language study notes with mathematical formulas and five distinct page themes.
+
+**Disclosure:** this is a **digital typographic renderer**, not a human-handwriting generator and not an imitation of any person's handwriting. Every generated page carries the visible label `DIGITALLY RENDERED STUDY NOTES`. The five themes are page layouts, **not** authentic handwriting styles or learned writer identities.
+
+## Stage 4 features
+
+- **Mathematical formulas** via Matplotlib MathText (no LaTeX installation, no GPU, no external services): inline `$...$` and display `$$...$$`, fractions, powers, subscripts, square roots, summations, integrals, Greek letters, and common LaTeX aliases (`\ge`, `\le`, `\ne`, `\bigl...\bigr`, `\text{...}`). Invalid expressions produce a clearly marked fallback box and a warning instead of crashing.
+- **Persian shaping & bidi**: Pillow RAQM (HarfBuzz/FriBidi) when available, with a pure-Python `arabic-reshaper` + `python-bidi` fallback. Directional run layout keeps Persian letters joined, handles Persian punctuation (`،؛؟«»`), parentheses, Persian/ASCII digits and embedded English words inside RTL paragraphs, while English paragraphs and fenced code blocks stay LTR. Bundled Vazirmatn (OFL) fonts provide Persian + Latin coverage out of the box.
+- **Intelligent pagination**: avoids splitting paragraphs unnecessarily, keeps headings with their following content, treats display formulas as atomic blocks, supports configurable margins/line spacing/page numbering (`N / total`), and streams finished pages to disk so very long documents stay O(1 page) in memory.
+- **Five visual themes**, distinct in typography, line spacing, margins, heading treatment and subtle layout details: `classic`, `compact`, `wide`, `soft`, `exam-paper`.
+- **Automated tests** covering Persian, English, mixed RTL/LTR, formulas, long multi-page documents, empty input, invalid formulas, punctuation/special characters, PNG integrity, and the CI workflow.
+
+## Installation
+
+Requires Python 3.10+ and a CPU only.
+
+```bash
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+```
+
+For the best Persian shaping on Linux, install `libraqm0` (used by GitHub Actions):
+
+```bash
+sudo apt-get install -y libraqm0 fonts-noto-core fonts-dejavu-core
+```
+
+Pillow wheels on Linux do not bundle `libraqm`; without it the engine uses the `arabic-reshaper` + `python-bidi` fallback automatically.
+
+## Usage
+
+```bash
+# Basic (Stage 3 compatible CLI)
+.venv/bin/python -m handwriting_engine \
+    --input examples/stage4_demo.txt --style classic --output output/notes.png
+
+# Choose any of the five themes
+.venv/bin/python -m handwriting_engine \
+    --input examples/mixed.txt --style exam-paper --output output/exam.png
+
+# Custom layout and page numbers
+.venv/bin/python -m handwriting_engine \
+    --input examples/stage4_demo.txt --style wide \
+    --margin-left 150 --margin-right 110 --margin-top 140 --line-spacing 1.2 \
+    --show-total-pages --output output/wide.png
+
+# Read from stdin
+printf 'سلام $x^2$\n' | .venv/bin/python -m handwriting_engine --input - --output output/stdin.png
+
+.venv/bin/python -m handwriting_engine --list-styles
+.venv/bin/python -m handwriting_engine --version
+```
+
+Multi-page output is named `notes-01.png`, `notes-02.png`, ...; a single page is written to the exact `--output` path.
+
+### Python API
+
+```python
+from handwriting_engine import render_pages, RenderOptions
+
+paths = render_pages(
+    "الگوریتم $O(n \\log n)$ و $\\frac{a}{b}$\n\n$$\\sum_{i=1}^{n} i = \\frac{n(n+1)}{2}$$",
+    "output/notes.png",
+    style_name="classic",          # or style="classic"
+    options=RenderOptions(
+        margin_left=120,
+        line_spacing=1.15,
+        page_numbers=True,
+        total_pages=True,
+        strict_math=False,         # True raises ValueError on invalid formulas
+    ),
+)
+```
+
+### Formula syntax
+
+| Feature | Syntax | Example |
+|---|---|---|
+| Inline math | `$...$` | `انرژی $E = mc^2$ است` |
+| Display math | `$$...$$` (own line or fenced block) | `$$\sum_{i=1}^{n} i = \frac{n(n+1)}{2}$$` |
+| Fractions | `\frac{num}{den}` | `$\frac{a+b}{c}$` |
+| Powers / subscripts | `x^2`, `x_{i+1}` | `$e^{-\alpha x}$` |
+| Roots | `\sqrt{...}` | `$\sqrt{a^2 + b^2}$` |
+| Sums / integrals | `\sum_{i=1}^{n}`, `\int_{0}^{\infty}` | `$$\int_{0}^{\infty} e^{-x} dx = 1$$` |
+| Greek letters | `\alpha`, `\beta`, `\gamma`, `\pi`, `\theta`, `\sigma` | `$\alpha + \beta = \pi$` |
+| Operators | `+ - \times \cdot \div \pm \leq \geq \neq \approx \infty \nabla \in` | `$w \geq 0$` |
+
+Common LaTeX aliases (`\ge` → `\geq`, `\le` → `\leq`, `\ne` → `\neq`, `\bigl( ... \bigr)` → `\left( ... \right)`, `\text{...}` → `\mathrm{...}`) are normalised automatically. LaTeX environments such as `\begin{pmatrix} ... \end{pmatrix}` are **not** supported by MathText and fall back like any other unsupported command. Unsupported commands or malformed braces render a dashed fallback box containing the raw expression and emit `MathRenderWarning`; pass `--strict-math` (or `strict_math=True`) to raise `MathRenderError` instead. `$5 and $10` is treated as plain text unless the `$...$` pair is well-formed inline math.
+
+### Document markup
+
+- `#`, `##`, `###` — headings (kept with following content).
+- `- item` / `* item` / `1. item` — list items.
+- ` ```lang ... ``` ` — LTR code block in a tinted box.
+- `` `inline code` `` — LTR inline code.
+- `---` — horizontal rule.
+- Blank lines separate paragraphs.
+
+## Examples
+
+`examples/mixed.txt` (Stage 3 sample), `examples/stage4_demo.txt` (Persian + English + inline/display math + code), and `examples/stage4_multipage.txt` (multi-page notes spanning several sections):
+
+```bash
+.venv/bin/python -m handwriting_engine --input examples/stage4_demo.txt \
+    --style exam-paper --output output/demo.png --show-total-pages
+
+# Multi-page example (writes output/multipage-01.png, -02.png, ...)
+.venv/bin/python -m handwriting_engine --input examples/stage4_multipage.txt \
+    --style classic --output output/multipage.png --show-total-pages
+```
+
+## Automated tests
+
+```bash
+.venv/bin/python -m pytest tests/test_styles.py tests/engine -q
+```
+
+## GitHub Actions
+
+`.github/workflows/render.yml` runs on Ubuntu CPU runners (`ubuntu-24.04`), installs `libraqm0` and Noto/DejaVu fonts plus the minimal Python requirements, runs the test suite, renders the selected theme and all five demo themes, verifies every PNG with Pillow, and uploads `output/*.png` as a workflow artifact.
+
+Open **Actions → Render study notes → Run workflow**, pick a theme and optionally enter custom text. Pushes to `main` and pull requests also run the workflow with `examples/stage4_demo.txt`.
+
+## Font notes
+
+- Bundled [Vazirmatn](https://github.com/rastikerdar/vazirmatn) TTFs (`assets/fonts/`, OFL-1.1) are a modern Persian/Latin UI typeface, **not** a handwriting font.
+- Override with `--font /path/to/font.ttf` if you prefer another licensed font with Persian coverage.
+- [Dastkhat](https://github.com/dastyar-io/dastkhat-font) (OFL-1.1) is an open Persian/Latin UI font, not a handwriting font.
+- [IranNastaliq](https://github.com/farsi-fonts/fonts-irannastaliq) (OFL-1.1) is Persian calligraphy, not ordinary notebook handwriting.
+- The MPHD dataset is useful for research/benchmarking but its CC BY-NC-ND license does not permit derivative training material; this project does not bundle or train on it.
+
+---
+
+## Legacy research pipeline (Phase 0–1)
+
+The repository also retains the earlier `src/prh` OCR + style-conditioned diffusion research pipeline described below. It is independent of the Stage 4 `handwriting_engine` package and requires its own optional dependencies from `pyproject.toml` (`[gen]` / `[ocr]` extras).
+
 # Persian-Realistic-Handwriting
 
 Synthesize arbitrary requested text in a user's own handwriting style — from a
@@ -52,7 +191,17 @@ python3 -m venv .venv
 ## Repository layout
 
 ```
-src/prh/
+handwriting_engine/   Stage 4 study-note renderer (this document)
+  styles.py           five page themes
+  document.py         headings, lists, code, inline/display math parser
+  bidi.py             Persian shaping + directional run layout
+  math.py             Matplotlib MathText renderer + graceful fallback
+  renderer.py         pagination + PNG composition (Stage 3 API preserved)
+  cli.py              command-line interface
+examples/             mixed.txt (Stage 3) and stage4_demo.txt
+.github/workflows/    render.yml (tests + PNG artifacts)
+
+src/prh/              legacy research pipeline
   persian.py      Persian/Arabic normalization + charset
   metrics.py      CER / WER (Persian-aware)
   preprocess.py   binarization, skew correction, rule & scanner-artifact removal
@@ -79,8 +228,8 @@ scripts/
   prepare_khayyam.py       Khayyam dataset inspection -> train/val manifests
   rank_candidates.py       best-of-N ranking of generated lines via OCR (CER)
 labels/          user handwriting transcriptions (+ review queue)
-assets/fonts/    Vazirmatn TTFs (OFL) — glyph-condition rendering only
-tests/           unit tests
+assets/fonts/    Vazirmatn TTFs (OFL) — renderer and glyph-condition rendering
+tests/           unit tests (test_styles.py + engine/ for Stage 4)
 docs/research-fa.md       research survey (Persian)
 docs/khayyam-guide.md     Khayyam runbook + RTX 4060 commands (Persian)
 docs/LOCAL_AGENT_PLAN.md  remaining-work checklist for a local agent

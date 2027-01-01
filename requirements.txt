@@ -1,14 +1,8 @@
-# core (Phase 0: preprocessing + metrics)
-numpy
-opencv-python-headless
-pillow
-pymupdf
-editdistance
-arabic-reshaper
-python-bidi
+# Handwriting Engine (Stage 4) — CPU-only, minimal dependencies
+Pillow>=10.3.0
+matplotlib>=3.7,<4
+arabic-reshaper>=3.0
+python-bidi>=0.4
 
-# Optional model-runtime packages; use the [gen] or [ocr] project extra.
-# Download trained weights separately (see scripts/download_weights.sh).
-# torch
-# transformers
-# sentencepiece
+# The legacy src/prh research pipeline declares its own dependencies in
+# pyproject.toml (and optional [gen] / [ocr] extras with torch/transformers).
