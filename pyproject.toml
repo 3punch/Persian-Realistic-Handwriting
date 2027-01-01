@@ -15,6 +15,7 @@ dependencies = [
     "editdistance",
     "arabic-reshaper",
     "python-bidi",
+    "matplotlib>=3.7,<4",
 ]
 
 [project.optional-dependencies]

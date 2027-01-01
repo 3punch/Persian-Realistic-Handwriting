@@ -1,0 +1,26 @@
+# یادداشت‌های الگوریتم و ریاضیات
+
+## تعریف مسئله
+
+الگوریتم دایکسترا در گرافی با وزن‌های نامنفی (non-negative weights) کوتاه‌ترین مسیر را از رأس مبدأ $s$ به تمام رأس‌ها پیدا می‌کند. پیچیدگی زمانی آن $O((V + E)\log V)$ است.
+
+Dijkstra maintains a priority queue of tentative distances and relaxes every edge $(u, v)$ with weight $w \geq 0$.
+
+$$d(v) = \min_{u \in N(v)} \left(d(u) + w(u, v)\right)$$
+
+### مثال عددی
+
+برای گرافی با ۵ رأس، فاصلهٔ نهایی رأس $v$ برابر است با $\sqrt{x^2 + y^2}$ و مجموع هزینه‌ها:
+
+$$\sum_{i=1}^{n} i = \frac{n(n+1)}{2}, \qquad \int_{0}^{\infty} e^{-\alpha x}\,dx = \frac{1}{\alpha}$$
+
+## پیاده‌سازی نمونه (LTR code)
+
+```python
+def dijkstra(graph, source):
+    dist = {node: float("inf") for node in graph}
+    dist[source] = 0
+    return dist
+```
+
+نکته: برای یال‌های منفی از الگوریتم بلمن–فورد (Bellman–Ford) استفاده می‌شود؛ یعنی $\alpha, \beta, \gamma$ همیشه نامنفی‌اند.

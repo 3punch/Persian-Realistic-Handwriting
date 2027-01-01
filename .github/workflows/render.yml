@@ -1,0 +1,82 @@
+name: Render study notes
+
+on:
+  workflow_dispatch:
+    inputs:
+      style:
+        description: Page theme
+        required: true
+        type: choice
+        options: [classic, compact, wide, soft, exam-paper]
+        default: classic
+      text:
+        description: Study-note text (Persian, English, Markdown headings and $math$ / $$display math$$)
+        required: false
+        default: "# یادداشت ریاضی\n\nبرای $x \\geq 0$ داریم: $\\sqrt{x^2+1}$ و $\\sum_{i=1}^{n} i = \\frac{n(n+1)}{2}$.\n\nEnglish remains LTR: O((V + E) log V)"
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  render:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install system dependencies (CPU only)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libraqm0 fonts-noto-core fonts-dejavu-core
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt pytest
+      - name: Check text shaping support
+        run: |
+          python -c "
+          from handwriting_engine import bidi
+          print('RAQM:', bidi.raqm_available())
+          assert bidi.raqm_available() or (bidi.arabic_reshaper is not None and bidi.get_display is not None)
+          "
+      - name: Run automated tests
+        run: python -m pytest tests/test_styles.py tests/engine -q
+      - name: Prepare input and render
+        env:
+          NOTE_TEXT: ${{ inputs.text }}
+          SELECTED_STYLE: ${{ inputs.style || 'classic' }}
+        run: |
+          mkdir -p output
+          if [ -n "$NOTE_TEXT" ]; then
+            printf '%s' "$NOTE_TEXT" > input.txt
+          else
+            cp examples/stage4_demo.txt input.txt
+          fi
+          python -m handwriting_engine --input input.txt --style "$SELECTED_STYLE" --output "output/selected-${SELECTED_STYLE}.png" --show-total-pages
+          for style in classic compact wide soft exam-paper; do
+            python -m handwriting_engine --input examples/stage4_demo.txt \
+              --style "$style" --output "output/demo-${style}.png"
+          done
+      - name: Verify PNG integrity
+        run: |
+          python -c "
+          from pathlib import Path
+          from PIL import Image
+          files = sorted(Path('output').glob('*.png'))
+          assert files, 'No PNG files were generated'
+          for path in files:
+              with Image.open(path) as im:
+                  im.verify()
+              with Image.open(path) as im:
+                  assert im.format == 'PNG' and im.width > 0 and im.height > 0
+              print('Verified:', path, path.stat().st_size, 'bytes')
+          "
+      - uses: actions/upload-artifact@v4
+        with:
+          name: study-notes-${{ inputs.style || 'demo' }}
+          path: output/*.png

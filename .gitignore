@@ -12,3 +12,6 @@ outputs/
 
 # misc
 .DS_Store
+
+# local render output (CI renders into output/ too)
+output/
